@@ -4,30 +4,31 @@
 <meta charset="utf-8">
 <base href="/live/">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AI 老板 · 实盘战绩 | @aleckandking</title>
-<meta name="description" content="老板用一群 AI 机器人管店、发帖、看行情，每天实测。实时持仓、成交记录与盈亏，公开透明。AI 实测，不构成投资建议。">
+<title>AI 博主 · 实盘战绩 | @aleckandking</title>
+<meta name="description" content="博主用一群 AI 机器人管店、发帖、看行情，每天实测。持仓、成交记录与盈亏，公开透明。AI 实测，不构成投资建议。">
 <meta name="theme-color" content="#0b0e14">
 <meta property="og:type" content="website">
-<meta property="og:title" content="AI 老板 · 实盘战绩">
+<meta property="og:title" content="AI 博主 · 实盘战绩">
 <meta property="og:description" content="AI 机器人看行情做交易，持仓、成交、盈亏公开记录。每天实测，不构成投资建议。">
-<meta property="og:image" content="https://yasuoph.github.io/live/og.png?v=1796502407">
+<meta property="og:image" content="https://yasuoph.github.io/live/og.png?v=1796502787">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="https://yasuoph.github.io/live/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@aleckandking">
-<meta name="twitter:title" content="AI 老板 · 实盘战绩">
+<meta name="twitter:title" content="AI 博主 · 实盘战绩">
 <meta name="twitter:description" content="AI 机器人看行情做交易，持仓、成交、盈亏公开记录。">
-<meta name="twitter:image" content="https://yasuoph.github.io/live/og.png?v=1796502407">
+<meta name="twitter:image" content="https://yasuoph.github.io/live/og.png?v=1796502787">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📈%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
 <header>
-  <h1>AI 老板 · 实盘战绩<small>@aleckandking · 一群 AI 机器人每天实测</small></h1>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <h1><span data-i="h1">AI 博主 · 实盘战绩</span><small data-i="sub">@aleckandking · 一群 AI 机器人每天实测</small></h1>
+  <div class="hd-right">
+    <div class="lang" role="group" aria-label="language"><button type="button" data-lang="zh" class="on">中文</button><button type="button" data-lang="en">EN</button></div>
     <span class="pill"><span class="dot" id="dMkt"></span><span id="tMkt">约每 5 分钟更新</span></span>
-    <span class="pill">最后更新 <b id="tUpd" style="color:var(--tx);font-weight:600">—</b></span>
+    <span class="pill"><span data-i="last">最后更新</span> <b id="tUpd" style="color:var(--tx);font-weight:600">—</b></span>
   </div>
 </header>
 
@@ -36,7 +37,7 @@
   <aside class="board-side">
     <div class="board-kicker" id="bKicker">kingtom</div>
     <div class="board-eq" id="bEq">—</div>
-    <div class="board-eq-lab">账户权益</div>
+    <div class="board-eq-lab" data-i="eq">账户权益</div>
     <div class="board-growth" id="bGrowth"></div>
     <div class="board-meta" id="bMeta"></div>
     <div class="board-feed" id="boardFeed"></div>
@@ -46,19 +47,19 @@
 
 <div class="grid sum" id="sum"></div>
 
-<h2>当前持仓 <span class="n" id="posN"></span></h2>
+<h2><span data-i="posH">当前持仓</span> <span class="n" id="posN"></span></h2>
 <div id="positions"><div class="empty box">加载中…</div></div>
 
-<h2>订单 / 成交 <span class="n">最新在上</span></h2>
+<h2><span data-i="feedH">订单 / 成交</span> <span class="n" data-i="feedN">最新在上</span></h2>
 <div class="box" style="padding:0"><div class="feed" id="feed"></div></div>
 
-<h2>历史平仓记录 <span class="n" id="trN"></span></h2>
+<h2><span data-i="trH">历史平仓记录</span> <span class="n" id="trN"></span></h2>
 <div class="box" style="padding:4px 0"><div class="tw"><table id="trades"></table></div></div>
 <button class="more" id="more" style="display:none">显示更多</button>
 
 <footer>
-  AI 实测，不构成投资建议。数据为真实账户记录，金额按 USDT 计。<br>
-  已实现盈亏已扣手续费并含资金费；收益率按开仓名义本金计算。价格与 K 线随账户数据一同更新，约每 5 分钟。
+  <span data-i="foot1">AI 实测，不构成投资建议。数据为真实账户记录，金额按 USDT 计。</span><br>
+  <span data-i="foot2">已实现盈亏已扣手续费并含资金费；收益率按开仓名义本金计算。价格与 K 线随账户数据一同更新，约每 5 分钟。</span>
 </footer>
 </div>
 <script src="lib/lwc.js"></script>

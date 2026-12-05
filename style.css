@@ -81,3 +81,9 @@ footer{margin-top:26px;color:var(--mut);font-size:12px;line-height:1.7;text-alig
   .board-charts{min-height:360px}
   .mc{min-height:140px}
 }
+
+/* language switch + header */
+.hd-right{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lang{display:inline-flex;border:1px solid var(--gold);border-radius:99px;overflow:hidden}
+.lang button{background:var(--card);color:var(--mut);border:0;padding:7px 16px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit}
+.lang button.on{background:var(--gold);color:#0b0e14}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/live/">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI Blogger · Trading Record | @aleckandking</title>
+<meta name="description" content="An AI blogger's trading record: open positions, fills and PnL, public and transparent. AI test, not financial advice.">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI Blogger · Trading Record">
+<meta property="og:description" content="AI bots trade the market; positions, fills and PnL are public. Tested daily, not financial advice.">
+<meta property="og:image" content="https://yasuoph.github.io/live/og-en.png?v=1796502787">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://yasuoph.github.io/live/en/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@aleckandking">
+<meta name="twitter:title" content="AI Blogger · Trading Record">
+<meta name="twitter:description" content="AI bots trade the market; positions, fills and PnL are public.">
+<meta name="twitter:image" content="https://yasuoph.github.io/live/og-en.png?v=1796502787">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📈%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1><span data-i="h1">AI Blogger · Trading Record</span><small data-i="sub">@aleckandking · a team of AI bots, tested daily</small></h1>
+  <div class="hd-right">
+    <div class="lang" role="group" aria-label="language"><button type="button" data-lang="zh">中文</button><button type="button" data-lang="en" class="on">EN</button></div>
+    <span class="pill"><span class="dot" id="dMkt"></span><span id="tMkt">Updates about every 5 min</span></span>
+    <span class="pill"><span data-i="last">Last update</span> <b id="tUpd" style="color:var(--tx);font-weight:600">—</b></span>
+  </div>
+</header>
+
+<section class="board" id="board" aria-label="Live overview">
+  <div class="board-charts" id="boardCharts"></div>
+  <aside class="board-side">
+    <div class="board-kicker" id="bKicker">kingtom</div>
+    <div class="board-eq" id="bEq">—</div>
+    <div class="board-eq-lab" data-i="eq">Equity</div>
+    <div class="board-growth" id="bGrowth"></div>
+    <div class="board-meta" id="bMeta"></div>
+    <div class="board-feed" id="boardFeed"></div>
+    <div class="board-tally" id="boardTally"></div>
+  </aside>
+</section>
+
+<div class="grid sum" id="sum"></div>
+
+<h2><span data-i="posH">Open positions</span> <span class="n" id="posN"></span></h2>
+<div id="positions"><div class="empty box">Loading…</div></div>
+
+<h2><span data-i="feedH">Orders / fills</span> <span class="n" data-i="feedN">newest first</span></h2>
+<div class="box" style="padding:0"><div class="feed" id="feed"></div></div>
+
+<h2><span data-i="trH">Closed trades</span> <span class="n" id="trN"></span></h2>
+<div class="box" style="padding:4px 0"><div class="tw"><table id="trades"></table></div></div>
+<button class="more" id="more" style="display:none">Show more</button>
+
+<footer>
+  <span data-i="foot1">AI test, not financial advice. Figures come from the real account, amounts in USDT.</span><br>
+  <span data-i="foot2">Realized PnL is net of fees and includes funding; return % is on opening notional. Prices and candles refresh with the account data, about every 5 minutes.</span>
+</footer>
+</div>
+<script src="lib/lwc.js"></script>
+<script src="en/config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
