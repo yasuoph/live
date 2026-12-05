@@ -93,6 +93,12 @@ function livePnl(){
   var eq=snap.account.equity+(tot-base);
   var q=$("sEq");if(q){q.textContent=usd(eq,2);}
   var uu=$("sUp");if(uu){uu.textContent=sg(tot,2);uu.className="v sm "+cls(tot)}
+  var bq=$("bEq");if(bq){bq.textContent=usd(eq,2)+"U";}
+  snap.positions.forEach(function(p){
+    var L=liveOf(p);
+    var e=document.querySelector('.mc[data-p="'+p.symbol+'"] .pnl');
+    if(e){e.textContent=sg(L.upnl,2)+"U";e.className="pnl "+cls(L.upnl)}
+  });
 }
 function set(e,f,t){var n=e.querySelector('[data-f="'+f+'"]');if(n&&n.textContent!==t)n.textContent=t}
 
@@ -111,9 +117,95 @@ function render(oldFeed){
   h+=box("累计成交额",usd(s.volume_total)+" USDT","自 "+(s.first_ts?T(s.first_ts).slice(0,5):"—")+" 起");
   h+=box("占用保证金",usd(a.margin_used)+" USDT","钱包余额 "+usd(a.wallet));
   $("sum").innerHTML=h;
-  renderPositions(); renderFeed(oldFeed); renderTrades();
+  renderBoard(); renderPositions(); renderFeed(oldFeed); renderTrades();
   connectWS(); livePnl();
 }
+
+/* ---------- above-the-fold board ---------- */
+var boardSyms="", boardK={};
+function metaRow(k,v,signed){
+  var near=!v||Math.abs(v)<0.005, col=signed?(near?"":cls(v)):"";
+  var txt=v==null?"—":(signed?sg(v):usd(v))+"U";
+  if(signed&&near) txt="0.00U";
+  return '<div class="r"><span>'+k+'</span><b class="'+col+'">'+txt+'</b></div>';
+}
+function boardFeedHTML(){
+  var rows=[], f=snap.feed||[];
+  for(var i=0;i<f.length&&rows.length<8;i++){
+    var x=f[i]; if(["open","add","reduce","close"].indexOf(x.kind)<0) continue;
+    var side=x.side==="BUY"?"买入":"卖出";
+    var base=(x.symbol||"").replace("USDT","");
+    var amt=x.usdt!=null?usd(x.usdt,1)+"U":"";
+    var extra=(x.kind==="close"&&x.pnl!=null)?' <span class="'+cls(x.pnl)+'">'+sg(x.pnl)+'U</span>':"";
+    rows.push('<div class="fi"><span class="t">'+TH(x.ts).slice(0,5)+'</span><span class="x">'+side+" "+base+" "+amt+extra+"</span></div>");
+  }
+  return rows.join("")||'<div class="empty">暂无成交</div>';
+}
+function renderBoard(){
+  if(!$("board"))return;
+  var a=snap.account,s=snap.summary,start=snap.start||{},tr=snap.transfers||{};
+  var dayEl=$("bDay");
+  if(start.day){dayEl.hidden=false;dayEl.textContent="第 "+start.day+" 天"}else dayEl.hidden=true;
+  $("bEq").textContent=usd(a.equity,2)+"U";
+  var h="";
+  h+=metaRow("今日",s.pnl_today,true);
+  if(start.equity!=null) h+=metaRow("起始",start.equity,false);
+  h+=metaRow("累计交易",s.pnl_total,true);
+  if(tr.net!=null) h+=metaRow("净入金",tr.net,true);
+  $("bMeta").innerHTML=h;
+  $("boardFeed").innerHTML=boardFeedHTML();
+  var ps=snap.positions||[], root=$("boardCharts");
+  var key=ps.map(function(p){return p.symbol}).join(",");
+  if(key!==boardSyms){
+    boardSyms=key;
+    root.className="board-charts n"+(ps.length>6?6:ps.length);
+    if(!ps.length){root.innerHTML='<div class="empty">当前空仓，等待下一次信号</div>';return}
+    root.innerHTML=ps.slice(0,6).map(function(p){
+      return '<div class="mc" data-p="'+p.symbol+'"><canvas></canvas><div class="mc-hd"><span class="nm">'+esc(p.base)+'</span><span class="tag '+(p.side==="LONG"?"long":"short")+'">'+(p.side==="LONG"?"多":"空")+'</span><span class="pnl '+cls(p.upnl)+'">'+sg(p.upnl,2)+'U</span></div></div>';
+    }).join("");
+    ps.slice(0,6).forEach(fetchMini);
+  }
+}
+function fetchMini(p){
+  fetch("https://fapi.binance.com/fapi/v1/klines?symbol="+p.symbol+"&interval=15m&limit=64").then(function(r){return r.json()}).then(function(a){
+    if(!Array.isArray(a))return;
+    boardK[p.symbol]=a.map(function(k){return [+k[1],+k[2],+k[3],+k[4]]});
+    drawMini(p);
+  }).catch(function(){});
+}
+function drawMini(p){
+  var el=document.querySelector('.mc[data-p="'+p.symbol+'"]'); if(!el)return;
+  var cnv=el.querySelector("canvas"); if(!cnv)return;
+  var bars=boardK[p.symbol]||[];
+  var r=el.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  var w=Math.max(8,Math.floor(r.width)), h=Math.max(8,Math.floor(r.height));
+  if(cnv.width!==w*dpr||cnv.height!==h*dpr){cnv.width=w*dpr;cnv.height=h*dpr}
+  var ctx=cnv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  var padT=36,padB=10,padX=8, x0=padX,x1=w-padX,y0=padT,y1=h-padB;
+  if(!bars.length||y1-y0<16)return;
+  var lo=Infinity,hi=-Infinity;
+  bars.forEach(function(b){if(b[2]>hi)hi=b[2];if(b[3]<lo)lo=b[3]});
+  var rng=hi-lo||Math.abs(lo)*0.01||1e-8, entry=p.entry, entryIn=false;
+  if(entry!=null&&entry>=lo-0.4*rng&&entry<=hi+0.4*rng){lo=Math.min(lo,entry);hi=Math.max(hi,entry);entryIn=true}
+  var pad=(hi-lo)*0.14; lo-=pad;hi+=pad;
+  function Y(v){return y1-(v-lo)/(hi-lo)*(y1-y0)}
+  if(entry!=null){
+    var ye=(entryIn||(entry>=lo&&entry<=hi))?Y(entry):(entry>hi?y0+2:y1-2);
+    ctx.strokeStyle="#f0b90b"; ctx.lineWidth=1; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(x0,ye); ctx.lineTo(x1,ye); ctx.stroke(); ctx.setLineDash([]);
+  }
+  var n=bars.length, slot=(x1-x0)/n, cw=Math.max(1,Math.min(6,slot*0.62));
+  for(var i=0;i<n;i++){
+    var o=bars[i][0],hh=bars[i][1],ll=bars[i][2],cl=bars[i][3], up=cl>=o;
+    ctx.strokeStyle=ctx.fillStyle=up?"#2ecd82":"#ff5a5f";
+    var cx=x0+(i+0.5)*slot;
+    ctx.beginPath(); ctx.moveTo(cx,Y(hh)); ctx.lineTo(cx,Y(ll)); ctx.stroke();
+    var top=Y(Math.max(o,cl)), bot=Y(Math.min(o,cl)); if(bot-top<1)bot=top+1;
+    ctx.fillRect(cx-cw/2,top,cw,bot-top);
+  }
+}
+window.addEventListener("resize",function(){ if(!snap)return; (snap.positions||[]).forEach(drawMini) });
+
 function renderPositions(){
   var ps=snap.positions; $("posN").textContent=ps.length?"共 "+ps.length+" 个，每个币一张 15 分钟 K 线":"";
   var root=$("positions");
