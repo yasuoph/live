@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI 老板 · 实盘战绩 | @aleckandking</title>
+<meta name="description" content="菲律宾老板用一群 AI 机器人管店、发帖、看行情，每天实测。实时持仓、成交记录与盈亏，公开透明。AI 实测，不构成投资建议。">
+<meta name="theme-color" content="#0b0e14">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI 老板 · 实盘战绩（实时）">
+<meta property="og:description" content="AI 机器人看行情做交易，持仓、成交、盈亏实时公开。每天实测，不构成投资建议。">
+<meta property="og:image" content="https://yasuoph.github.io/live/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://yasuoph.github.io/live/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@aleckandking">
+<meta name="twitter:title" content="AI 老板 · 实盘战绩（实时）">
+<meta name="twitter:description" content="AI 机器人看行情做交易，持仓、成交、盈亏实时公开。">
+<meta name="twitter:image" content="https://yasuoph.github.io/live/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📈%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>AI 老板 · 实盘战绩<small>@aleckandking · 一群 AI 机器人每天实测</small></h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <span class="pill"><span class="dot" id="dMkt"></span><span id="tMkt">行情连接中…</span></span>
+    <span class="pill">最后更新 <b id="tUpd" style="color:var(--tx);font-weight:600">—</b></span>
+  </div>
+</header>
+
+<div class="grid sum" id="sum"></div>
+
+<h2>当前持仓 <span class="n" id="posN"></span></h2>
+<div id="positions"><div class="empty box">加载中…</div></div>
+
+<h2>实时订单 / 成交 <span class="n">最新在上</span></h2>
+<div class="box" style="padding:0"><div class="feed" id="feed"></div></div>
+
+<h2>历史平仓记录 <span class="n" id="trN"></span></h2>
+<div class="box" style="padding:4px 0"><div class="tw"><table id="trades"></table></div></div>
+<button class="more" id="more" style="display:none">显示更多</button>
+
+<footer>
+  AI 实测，不构成投资建议。数据为真实账户记录，金额按 USDT 计，时间为马尼拉时间（UTC+8）。<br>
+  已实现盈亏已扣手续费并含资金费；收益率按开仓名义本金计算。K 线与实时价格来自币安公开行情。
+</footer>
+</div>
+<script src="lib/lwc.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
