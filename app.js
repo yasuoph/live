@@ -6,7 +6,7 @@ var snap=null, trades=[], feedSeen=null, tradeShown=30, charts={}, boardK={}, bo
 
 /* ---------- language ---------- */
 var I={
-zh:{title:"AI 博主 · 实盘战绩 | @aleckandking",h1:"AI 博主 · 实盘战绩",sub:"@aleckandking · 一群 AI 机器人每天实测",upd:"约每 5 分钟更新",last:"最后更新",
+zh:{title:"普通人的 AI 实盘 | @aleckandking",h1:"普通人的 AI 实盘",sub:"@aleckandking · 普通打工人，AI 帮我赚钱，每天实测",upd:"约每 5 分钟更新",last:"最后更新",
  board:"实盘一览",day:"第 %d 天",eq:"账户权益",eqU:"账户权益 (USDT)",today:"今日",start:"起始",since:"自第1天交易盈亏",xfer:"转入/转出",
  g_start:"第1天 %s 起",total:"累计",daily:"日均",hold:"持仓中",none:"暂无交易",flat:"当前空仓，等待下一次信号",
  posH:"当前持仓",posN:"共 %d 个，每个币一张 15 分钟 K 线",feedH:"订单 / 成交",feedN:"最新在上",trH:"历史平仓记录",trN:"共 %d 笔",more:"显示更多",
@@ -19,7 +19,7 @@ zh:{title:"AI 博主 · 实盘战绩 | @aleckandking",h1:"AI 博主 · 实盘战
  k_open:"开仓",k_add:"加仓",k_reduce:"减仓",k_close:"平仓",k_order:"挂单",o_stop:"止损单",o_tp:"止盈单",o_ord:"挂单",nofeed:"暂无记录",
  th:["币种","开仓时间","平仓时间","开仓价","平仓价","盈亏 USDT","收益率"],nok:"暂无K线",
  tally:function(n,w,l,o){return "共 "+n+" 笔，赢 "+w+" 输 "+l+(o?"，持仓中 "+o:"")}},
-en:{title:"AI Blogger · Trading Record | @aleckandking",h1:"AI Blogger · Trading Record",sub:"@aleckandking · a team of AI bots, tested daily",upd:"Updates about every 5 min",last:"Last update",
+en:{title:"An Ordinary Worker's AI Trading Record | @aleckandking",h1:"An Ordinary Worker's AI Trading Record",sub:"@aleckandking · an ordinary worker letting AI trade, tested daily",upd:"Updates about every 5 min",last:"Last update",
  board:"Live overview",day:"Day %d",eq:"Equity",eqU:"Equity (USDT)",today:"Today",start:"Start",since:"Trading PnL since Day 1",xfer:"Transfers",
  g_start:"Day 1 start %s",total:"Total",daily:"Daily avg",hold:"Open",none:"No trades yet",flat:"No open positions, waiting for the next signal",
  posH:"Open positions",posN:"%d open, one 15-minute chart each",feedH:"Orders / fills",feedN:"newest first",trH:"Closed trades",trN:"%d trades",more:"Show more",
