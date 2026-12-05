@@ -99,6 +99,7 @@ function livePnl(){
     var e=document.querySelector('.mc[data-p="'+p.symbol+'"] .pnl');
     if(e){e.textContent=sg(L.upnl,2)+"U";e.className="pnl "+cls(L.upnl)}
   });
+  updateSinceLive(eq, tot);
 }
 function set(e,f,t){var n=e.querySelector('[data-f="'+f+'"]');if(n&&n.textContent!==t)n.textContent=t}
 
@@ -123,37 +124,99 @@ function render(oldFeed){
 
 /* ---------- above-the-fold board ---------- */
 var boardSyms="", boardK={};
-function metaRow(k,v,signed){
-  var near=!v||Math.abs(v)<0.005, col=signed?(near?"":cls(v)):"";
+function metaRow(k,v,signed,id){
+  var near=v==null||Math.abs(v)<0.005, col=signed?(near?"":cls(v)):"";
   var txt=v==null?"—":(signed?sg(v):usd(v))+"U";
   if(signed&&near) txt="0.00U";
-  return '<div class="r"><span>'+k+'</span><b class="'+col+'">'+txt+'</b></div>';
+  return '<div class="r"><span>'+k+'</span><b class="'+col+'"'+(id?' id="'+id+'"':'')+'>'+txt+'</b></div>';
 }
-function boardFeedHTML(){
-  var rows=[], f=snap.feed||[];
-  for(var i=0;i<f.length&&rows.length<8;i++){
-    var x=f[i]; if(["open","add","reduce","close"].indexOf(x.kind)<0) continue;
-    var side=x.side==="BUY"?"买入":"卖出";
-    var base=(x.symbol||"").replace("USDT","");
-    var amt=x.usdt!=null?usd(x.usdt,1)+"U":"";
-    var extra=(x.kind==="close"&&x.pnl!=null)?' <span class="'+cls(x.pnl)+'">'+sg(x.pnl)+'U</span>':"";
-    rows.push('<div class="fi"><span class="t">'+TH(x.ts).slice(0,5)+'</span><span class="x">'+side+" "+base+" "+amt+extra+"</span></div>");
+function mdhm(ms){
+  var parts=fmtT.format(ms).replace(/\//g,"-").split(/[-\s:]/);
+  // fmtT is mm-dd hh:mm (zh-CN, 2-digit month/day hour/minute)
+  var s=fmtT.format(ms).replace(/\//g,"-");
+  var m=s.match(/(\d{2}).(\d{2}).*?(\d{2}):(\d{2})/);
+  return m?m[1]+"/"+m[2]+" "+m[3]+":"+m[4]:s;
+}
+function tradeRowHTML(r){
+  var openAct=r.side==="LONG"?"买":"卖", closeAct=r.side==="LONG"?"卖":"买";
+  var left=(r.open_ts?mdhm(r.open_ts):"—")+" "+openAct+" "+esc(r.base||"")+" "+(r.open_usdt!=null?usd(r.open_usdt,1)+"U":"");
+  var right;
+  if(r.open||!r.close_ts) right="持仓中";
+  else {
+    var c=mdhm(r.close_ts);
+    var o=r.open_ts?mdhm(r.open_ts):"";
+    if(o&&c.slice(0,5)===o.slice(0,5)) c=c.slice(6);
+    right=c+" "+closeAct+" "+(r.close_usdt!=null?usd(r.close_usdt,1)+"U":"");
   }
-  return rows.join("")||'<div class="empty">暂无成交</div>';
+  var pnl=r.pnl, pid=r.open?(' id="btPnl-'+esc(r.symbol)+'"'):"";
+  return '<div class="tr"'+(r.open?' data-open="'+esc(r.symbol)+'"':'')+'><span class="b">'+left+" → "+right+'</span><span class="p '+cls(pnl)+'"'+pid+'>'+(pnl==null?"—":sg(pnl,2)+"U")+"</span></div>";
+}
+function boardTradesHTML(){
+  var rows=snap.since_trades||[];
+  if(!rows.length) return '<div class="empty">暂无交易</div>';
+  return rows.map(tradeRowHTML).join("");
+}
+function boardTallyHTML(){
+  var rows=snap.since_trades||[], n=rows.length;
+  if(!n) return "";
+  var wins=0,losses=0,opens=0;
+  rows.forEach(function(r){ if(r.open) opens++; else if(r.pnl>0) wins++; else if(r.pnl<0) losses++; });
+  return "共 "+n+" 笔，赢 "+wins+" 输 "+losses+(opens? "，持仓中 "+opens:"");
+}
+function growthLine(startEq, trading, elapsed){
+  if(startEq==null) return "";
+  var g=trading/startEq*100, daily=null;
+  if(elapsed>0 && startEq+trading>0) daily=(Math.pow((startEq+trading)/startEq, 1/elapsed)-1)*100;
+  function ps(v){ if(v==null||isNaN(v)) return "—"; if(Math.abs(v)<0.05) return "0.0%"; return sg(v,1)+"%"; }
+  return "第1天 "+usd(startEq,2)+"U 起 · 累计 <b class='"+cls(g)+"'>"+ps(g)+"</b> · 日均 <b class='"+cls(daily)+"'>"+ps(daily)+"</b>";
+}
+function sinceElapsed(){
+  var start=snap.start||{};
+  if(!start.date) return 0;
+  // elapsed days since EOD of start_date (Manila = UTC+8), fractional
+  var p=start.date.split("-"); if(p.length<3) return 0;
+  var cut=Date.UTC(+p[0], +p[1]-1, +p[2]+1, 0, 0, 0)-8*3600*1000; // next midnight Manila in UTC
+  // Date.UTC(y, m-1, d+1) is midnight UTC of the day after start. We want midnight Manila of the next day = that date 00:00+08 = previous day 16:00 UTC
+  cut=Date.UTC(+p[0], +p[1]-1, +p[2]+1, 0, 0, 0) - 8*3600*1000;
+  var now=Date.now();
+  return Math.max((now-cut)/86400000, 0);
+}
+function updateSinceLive(eq, liveUpnl){
+  var start=snap.start||{}, since=snap.since||{};
+  if(!since || since.pnl_realized==null) return;
+  var trading=since.pnl_realized+liveUpnl;
+  var el=$("bSincePnl"); if(el){ el.textContent=sg(trading,2)+"U"; el.className=cls(trading); }
+  var g=$("bGrowth"); if(g&&start.equity!=null){ g.innerHTML=growthLine(start.equity, trading, sinceElapsed()); }
+  // refresh open-trade pnl: realized-so-far on the trip is (snap pnl - snap account upnl of that symbol) + live upnl
+  (snap.since_trades||[]).forEach(function(r){
+    if(!r.open) return;
+    var pos=(snap.positions||[]).filter(function(p){return p.symbol===r.symbol})[0];
+    if(!pos) return;
+    var L=liveOf(pos);
+    var realizedPart=(r.pnl||0)-(pos.upnl||0);
+    var pnl=realizedPart+L.upnl;
+    var e=$("btPnl-"+r.symbol); if(e){ e.textContent=sg(pnl,2)+"U"; e.className="p "+cls(pnl); }
+  });
 }
 function renderBoard(){
   if(!$("board"))return;
-  var a=snap.account,s=snap.summary,start=snap.start||{},tr=snap.transfers||{};
-  var dayEl=$("bDay");
-  if(start.day){dayEl.hidden=false;dayEl.textContent="第 "+start.day+" 天"}else dayEl.hidden=true;
+  var a=snap.account,s=snap.summary,start=snap.start||{},since=snap.since||{};
+  var k=$("bKicker");
+  if(k){ k.innerHTML=start.day?('kingtom · <span class="d">第 '+start.day+" 天</span>"):"kingtom"; }
   $("bEq").textContent=usd(a.equity,2)+"U";
+  var g=$("bGrowth");
+  if(g){
+    if(start.equity!=null&&since.pnl!=null) g.innerHTML=growthLine(start.equity, since.pnl, since.elapsed_days!=null?since.elapsed_days:sinceElapsed());
+    else g.innerHTML="";
+  }
   var h="";
   h+=metaRow("今日",s.pnl_today,true);
   if(start.equity!=null) h+=metaRow("起始",start.equity,false);
-  h+=metaRow("累计交易",s.pnl_total,true);
-  if(tr.net!=null) h+=metaRow("净入金",tr.net,true);
+  if(since&&since.pnl!=null) h+=metaRow("自第1天交易盈亏",since.pnl,true,"bSincePnl");
+  if(since&&since.net_transfers!=null) h+=metaRow("转入/转出",since.net_transfers,true);
   $("bMeta").innerHTML=h;
-  $("boardFeed").innerHTML=boardFeedHTML();
+  $("boardFeed").innerHTML=boardTradesHTML();
+  var tly=$("boardTally"); if(tly) tly.textContent=boardTallyHTML();
   var ps=snap.positions||[], root=$("boardCharts");
   var key=ps.map(function(p){return p.symbol}).join(",");
   if(key!==boardSyms){
