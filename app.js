@@ -17,7 +17,19 @@ function px(v){if(v==null||isNaN(v))return "—";var a=Math.abs(v);var d=a>=1000
 function pctp(v){return v==null?"—":sg(v,2)+"%"}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 
-/* ---------- data ---------- */
+/* ---------- data (only data.json; no third-party market calls) ---------- */
+var pollMs=CFG.POLL_DATA_MS||20000, pollFail=0, pollTimer=null;
+function dataUrl(){
+  var name=(CFG.DATA_URL||"data.json").replace(/^\/+/, "");
+  if(/^https?:/i.test(CFG.DATA_URL||"")) return CFG.DATA_URL;
+  var path=location.pathname||"/";
+  var last=path.split("/").pop()||"";
+  if(!path.endsWith("/")){
+    if(/\.[a-z0-9]+$/i.test(last)) path=path.replace(/\/[^/]+$/, "/");
+    else path=path+"/";
+  }
+  return path+name;
+}
 function mergeSnap(n){
   if(!n)return;
   if(snap&&n.ts<snap.ts)return;
@@ -26,55 +38,51 @@ function mergeSnap(n){
   if(n.trades) trades=n.trades; else if(!snap.trades) snap.trades=trades;
   render(oldFeed);
 }
+function showStatus(){
+  if(!$("tMkt"))return;
+  $("dMkt").className="dot on";
+  $("tMkt").textContent="约每 5 分钟更新";
+  if(snap){
+    var hm=fmtH.format(snap.ts);
+    // HH:MM only, Manila
+    var m=String(hm).match(/(\d{2}:\d{2})/);
+    $("tUpd").textContent=m?m[1]:hm;
+  }
+}
+function schedulePoll(ms){
+  if(pollTimer) clearTimeout(pollTimer);
+  pollTimer=setTimeout(loadData, ms);
+}
 function loadData(){
-  fetch(CFG.DATA_URL+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(mergeSnap).catch(function(){ $("tUpd").textContent="加载失败，稍后重试" });
-}
-/* optional realtime channel (signed packets) */
-function startLive(){
-  if(!CFG.LIVE_TOPIC||!CFG.LIVE_PUBKEY||!window.crypto||!crypto.subtle)return;
-  crypto.subtle.importKey("jwk",CFG.LIVE_PUBKEY,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]).then(function(key){
-    function verify(env){
-      try{var sig=Uint8Array.from(atob(env.s),function(c){return c.charCodeAt(0)});
-        return crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,sig,new TextEncoder().encode(env.p)).then(function(ok){return ok?JSON.parse(env.p):null});
-      }catch(e){return Promise.resolve(null)}
-    }
-    function onMsg(m){try{var e=JSON.parse(JSON.parse(m).message);verify(e).then(function(p){if(p){p.trades=null;mergeSnap(Object.assign({},p,{trades:null}))}})}catch(e){}}
-    var base="https://ntfy.sh/"+CFG.LIVE_TOPIC;
-    fetch(base+"/json?poll=1&since=12h").then(function(r){return r.text()}).then(function(t){var l=t.trim().split("\n").filter(Boolean);if(l.length)onMsg(l[l.length-1])}).catch(function(){});
-    var es=new EventSource(base+"/sse");es.onmessage=function(ev){onMsg(ev.data)};
+  var url=dataUrl()+"?t="+Date.now();
+  var ctrl=typeof AbortController!=="undefined"?new AbortController():null;
+  var to=setTimeout(function(){ if(ctrl) try{ctrl.abort()}catch(e){} }, 12000);
+  fetch(url,{cache:"no-store",credentials:"omit",signal:ctrl?ctrl.signal:undefined}).then(function(r){
+    if(!r.ok) throw new Error("http "+r.status);
+    return r.json();
+  }).then(function(n){
+    clearTimeout(to);
+    if(!n||typeof n!=="object"||!n.account) throw new Error("bad json");
+    pollFail=0;
+    mergeSnap(n);
+    if($("tUpd")) $("tUpd").dataset.ok="1";
+    showStatus();
+    schedulePoll(pollMs);
+  }).catch(function(){
+    clearTimeout(to);
+    pollFail++;
+    // Keep the last good snapshot and its update time. Don't replace it with an error.
+    if(!snap&&$("tUpd")&&!$("tUpd").dataset.ok) $("tUpd").textContent="…";
+    if($("dMkt")) $("dMkt").className="dot warn";
+    if($("tMkt")&&!snap) $("tMkt").textContent="正在加载…";
+    var back=Math.min(60000, pollMs*Math.pow(2, Math.min(pollFail, 3)));
+    schedulePoll(back);
   });
 }
-
-/* ---------- live prices (Binance public) ---------- */
-var ws=null, wsAlive=0, polling=null, wsSyms="";
-function stat(on,txt){ $("dMkt").className="dot "+(on===1?"on":on===0?"warn":""); $("tMkt").textContent=txt }
-function onMark(sym,p){ bmark[sym]=p; livePnl(); var c=charts[sym]; if(c&&c.lastBar){ var b=c.lastBar; b.close=p; b.high=Math.max(b.high,p); b.low=Math.min(b.low,p); c.series.update(b); } }
-function onKline(sym,k){ var c=charts[sym]; if(!c)return; var b={time:Math.floor(k.t/1000)+OFF,open:+k.o,high:+k.h,low:+k.l,close:+k.c}; c.lastBar=b; c.series.update(b); }
-function connectWS(){
-  var syms=(snap?snap.positions:[]).map(function(p){return p.symbol.toLowerCase()});
-  var key=syms.join(","); if(key===wsSyms&&ws)return; wsSyms=key;
-  if(ws){try{ws.close()}catch(e){}ws=null}
-  if(!syms.length)return;
-  var st=[];syms.forEach(function(s){st.push(s+"@markPrice@1s");st.push(s+"@kline_15m")});
-  try{ws=new WebSocket("wss://fstream.binance.com/stream?streams="+st.join("/"))}catch(e){ws=null;return}
-  var me=ws;
-  me.onmessage=function(ev){wsAlive=Date.now();try{var m=JSON.parse(ev.data),d=m.data;if(d.e==="markPriceUpdate")onMark(d.s,+d.p);else if(d.e==="kline")onKline(d.s,d.k)}catch(e){}stat(1,"行情实时（每秒）")};
-  me.onclose=function(){if(ws===me){ws=null;wsSyms="";setTimeout(connectWS,3000)}};
-  me.onerror=function(){try{me.close()}catch(e){}};
-}
-function pollREST(){
-  if(!snap||Date.now()-wsAlive<5000)return;
-  snap.positions.forEach(function(p){
-    fetch("https://fapi.binance.com/fapi/v1/premiumIndex?symbol="+p.symbol).then(function(r){return r.json()}).then(function(d){if(d.markPrice){onMark(p.symbol,+d.markPrice);stat(1,"行情实时（约2秒）")}}).catch(function(){stat(0,"行情重连中…")});
-    fetch("https://fapi.binance.com/fapi/v1/klines?symbol="+p.symbol+"&interval=15m&limit=2").then(function(r){return r.json()}).then(function(a){var k=a[a.length-1];if(k)onKline(p.symbol,{t:k[0],o:k[1],h:k[2],l:k[3],c:k[4]})}).catch(function(){});
-  });
-}
-setInterval(pollREST,2000);
 
 /* ---------- live pnl ---------- */
 function liveOf(p){
-  var m=p.mark, b=bmark[p.symbol];
-  if(b!=null&&p.bmark)m=p.mark+(b-p.bmark);
+  var m=p.mark!=null?p.mark:p.bmark;
   var sgn=p.side==="LONG"?1:-1;
   var up=(m-p.entry)*p.qty*sgn;
   return {mark:m,upnl:up,roe:p.margin?up/p.margin*100:null,pct:p.entry?(m-p.entry)/p.entry*100*sgn:null,notional:m*p.qty};
@@ -107,7 +115,7 @@ function set(e,f,t){var n=e.querySelector('[data-f="'+f+'"]');if(n&&n.textConten
 function box(k,v,sub,id,c){return '<div class="box"><div class="k">'+k+'</div><div class="v '+(c||"")+'"'+(id?' id="'+id+'"':'')+'>'+v+'</div>'+(sub?'<div class="sub">'+sub+'</div>':'')+'</div>'}
 function render(oldFeed){
   var s=snap.summary,a=snap.account;
-  $("tUpd").textContent=TF(snap.ts)+"（马尼拉）";
+  showStatus();
   var h='';
   h+='<div class="box"><div class="k">账户权益 (USDT)</div><div class="v" id="sEq">'+usd(a.equity)+'</div><div class="sub">浮动盈亏 <span id="sUp" class="'+cls(a.upnl)+'">'+sg(a.upnl)+'</span> · 可用 '+usd(a.available)+'</div></div>';
   h+=box("今日已实现盈亏",sg(s.pnl_today),"今日 "+s.orders_today+" 单 / "+s.fills_today+" 笔成交","",cls(s.pnl_today));
@@ -119,7 +127,7 @@ function render(oldFeed){
   h+=box("占用保证金",usd(a.margin_used)+" USDT","钱包余额 "+usd(a.wallet));
   $("sum").innerHTML=h;
   renderBoard(); renderPositions(); renderFeed(oldFeed); renderTrades();
-  connectWS(); livePnl();
+  livePnl();
 }
 
 /* ---------- above-the-fold board ---------- */
@@ -226,15 +234,17 @@ function renderBoard(){
     root.innerHTML=ps.slice(0,6).map(function(p){
       return '<div class="mc" data-p="'+p.symbol+'"><canvas></canvas><div class="mc-hd"><span class="nm">'+esc(p.base)+'</span><span class="tag '+(p.side==="LONG"?"long":"short")+'">'+(p.side==="LONG"?"多":"空")+'</span><span class="pnl '+cls(p.upnl)+'">'+sg(p.upnl,2)+'U</span></div></div>';
     }).join("");
-    ps.slice(0,6).forEach(fetchMini);
   }
+  ps.slice(0,6).forEach(fetchMini);
+}
+function klinesOf(sym){
+  var a=snap&&snap.market&&snap.market.klines?snap.market.klines[sym]:null;
+  return Array.isArray(a)?a:[];
 }
 function fetchMini(p){
-  fetch("https://fapi.binance.com/fapi/v1/klines?symbol="+p.symbol+"&interval=15m&limit=64").then(function(r){return r.json()}).then(function(a){
-    if(!Array.isArray(a))return;
-    boardK[p.symbol]=a.map(function(k){return [+k[1],+k[2],+k[3],+k[4]]});
-    drawMini(p);
-  }).catch(function(){});
+  var a=klinesOf(p.symbol);
+  boardK[p.symbol]=a.map(function(k){return [+k[1],+k[2],+k[3],+k[4]]});
+  drawMini(p);
 }
 function drawMini(p){
   var el=document.querySelector('.mc[data-p="'+p.symbol+'"]'); if(!el)return;
@@ -276,7 +286,7 @@ function renderPositions(){
   var want=ps.map(function(p){return p.symbol}).join(",");
   var have=Array.prototype.map.call(root.querySelectorAll("[data-p]"),function(e){return e.getAttribute("data-p")}).join(",");
   if(want!==have){ Object.keys(charts).forEach(killChart); root.innerHTML=ps.map(posHTML).join(""); ps.forEach(initChart); }
-  else ps.forEach(function(p){ var e=root.querySelector('[data-p="'+p.symbol+'"]'); fillStatic(e,p); updLines(p); });
+  else ps.forEach(function(p){ var e=root.querySelector('[data-p="'+p.symbol+'"]'); fillStatic(e,p); applyKlines(p); });
 }
 function posHTML(p){
   return '<div class="box pos" data-p="'+p.symbol+'"><div class="chart" id="ch-'+p.symbol+'"><div class="cinfo">'+p.base+'/USDT · 15分钟</div></div>'+
@@ -303,11 +313,22 @@ function initChart(p){
   var series=chart.addCandlestickSeries({upColor:"#2ecd82",downColor:"#ff5a5f",borderVisible:false,wickUpColor:"#2ecd82",wickDownColor:"#ff5a5f",
     priceFormat:{type:"price",precision:dec,minMove:Math.pow(10,-dec)}});
   charts[p.symbol]={chart:chart,series:series,lines:[],lastBar:null};
-  fetch("https://fapi.binance.com/fapi/v1/klines?symbol="+p.symbol+"&interval=15m&limit=240").then(function(r){return r.json()}).then(function(a){
-    if(!Array.isArray(a))throw 0;
-    var d=a.map(function(k){return {time:Math.floor(k[0]/1000)+OFF,open:+k[1],high:+k[2],low:+k[3],close:+k[4]}});
-    series.setData(d); charts[p.symbol]&&(charts[p.symbol].lastBar=d[d.length-1]); chart.timeScale().fitContent(); chart.timeScale().scrollToPosition(3,false); updLines(p);
-  }).catch(function(){el.insertAdjacentHTML("beforeend",'<div class="cmsg">K线暂时加载失败</div>')});
+  applyKlines(p);
+  updLines(p);
+}
+function applyKlines(p){
+  var c=charts[p.symbol], el=$("ch-"+p.symbol);
+  if(!c)return;
+  var a=klinesOf(p.symbol);
+  var msg=el?el.querySelector(".cmsg"):null;
+  if(!a.length){
+    if(el&&!msg) el.insertAdjacentHTML("beforeend",'<div class="cmsg">暂无K线</div>');
+    return;
+  }
+  if(msg) msg.remove();
+  var d=a.map(function(k){return {time:Math.floor(k[0]/1000)+OFF,open:+k[1],high:+k[2],low:+k[3],close:+k[4]}});
+  c.series.setData(d); c.lastBar=d[d.length-1];
+  c.chart.timeScale().fitContent(); c.chart.timeScale().scrollToPosition(3,false);
   updLines(p);
 }
 function updLines(p){
@@ -340,6 +361,6 @@ function renderTrades(){
   $("more").style.display=t.length>tradeShown?"block":"none";
 }
 $("more").onclick=function(){tradeShown+=30;renderTrades()};
-loadData(); setInterval(loadData,CFG.POLL_DATA_MS||30000); startLive();
-setInterval(function(){ if(snap&&Date.now()-snap.ts>3600e3&&!ws) stat(0,"数据较旧") },30000);
+showStatus();
+loadData();
 })();
